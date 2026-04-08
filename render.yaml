@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: dashboard-kokurikulum-2026
+    runtime: node
+    buildCommand: npm install && npm run build && cp -r data .next/standalone/ && cp -r .next/static .next/standalone/.next/static && cp -r public .next/standalone/public
+    startCommand: node .next/standalone/server.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: HOSTNAME
+        value: 0.0.0.0

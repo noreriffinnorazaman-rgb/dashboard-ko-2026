@@ -1,0 +1,67 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f0f4f8;
+  --foreground: #1a202c;
+  --primary: #2563eb;
+  --primary-hover: #1d4ed8;
+  --accent: #0891b2;
+  --success: #059669;
+  --danger: #dc2626;
+  --warning: #d97706;
+  --card: #ffffff;
+  --border: #e2e8f0;
+  --muted: #64748b;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-accent: var(--accent);
+  --color-success: var(--success);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-primary text-white px-4 py-2 rounded-lg font-medium transition-all duration-200 hover:bg-primary-hover hover:shadow-md active:scale-95 cursor-pointer;
+  }
+  .btn-danger {
+    @apply bg-danger text-white px-3 py-1.5 rounded-md text-sm font-medium transition-all duration-200 hover:bg-red-700 active:scale-95 cursor-pointer;
+  }
+  .btn-success {
+    @apply bg-success text-white px-3 py-1.5 rounded-md text-sm font-medium transition-all duration-200 hover:bg-emerald-700 active:scale-95 cursor-pointer;
+  }
+  .btn-outline {
+    @apply border border-border bg-white text-foreground px-3 py-1.5 rounded-md text-sm font-medium transition-all duration-200 hover:bg-gray-50 active:scale-95 cursor-pointer;
+  }
+  .filter-select {
+    @apply bg-white border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all;
+  }
+  .stat-card {
+    @apply bg-white rounded-xl p-4 shadow-sm border border-border;
+  }
+  .input-field {
+    @apply bg-white border border-border rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all w-full;
+  }
+}
