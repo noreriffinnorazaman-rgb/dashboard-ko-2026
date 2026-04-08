@@ -33,7 +33,7 @@ git init
 git add .
 git commit -m "Initial commit - Dashboard Kokurikulum 2026"
 git branch -M main
-git remote add origin https://github.com/YOUR_USERNAME/dashboard-ko-2026.git
+git remote add origin https://github.com/noreriffinnorazaman-rgb/dashboard-ko-2026.git
 git push -u origin main
 ```
 
