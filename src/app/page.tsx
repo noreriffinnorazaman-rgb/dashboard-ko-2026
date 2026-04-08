@@ -24,6 +24,9 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronsRight,
+  FileDown,
+  FolderDown,
+  Printer,
 } from "lucide-react";
 import { Student } from "./data";
 
@@ -146,6 +149,9 @@ export default function DashboardPage() {
 
   // Filters panel visibility
   const [showFilters, setShowFilters] = useState(true);
+
+  // Download center
+  const [showDownloadCenter, setShowDownloadCenter] = useState(false);
 
   const clearFilters = useCallback(() => {
     setSearchQuery("");
@@ -292,19 +298,56 @@ export default function DashboardPage() {
     }
   };
 
-  const exportCSV = () => {
-    const headers = ["No IC","Bil","Nama","Jantina","Tingkatan","Kelas","Badan Beruniform","Kelab & Persatuan","Sukan & Permainan","Rumah Sukan"];
-    const rows = sortedStudents.map((s, i) => [
-      s.noIc, i + 1, s.nama, s.jantina, s.tingkatan, s.kelas, s.unit, s.kelab, s.sukan, s.rumah,
+  const downloadCSV = useCallback((data: Student[], filename: string) => {
+    const headers = ["Bil","No IC","Nama","Jantina","Tingkatan","Kelas","Badan Beruniform","Kelab & Persatuan","Sukan & Permainan","Rumah Sukan"];
+    const rows = data.map((s, i) => [
+      i + 1, s.noIc, s.nama, s.jantina === "L" ? "Lelaki" : "Perempuan", s.tingkatan, s.kelas, s.unit, s.kelab, s.sukan, s.rumah,
     ]);
     const csv = [headers.join(","), ...rows.map((r) => r.map((c) => `"${c}"`).join(","))].join("\n");
     const blob = new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = "Data_Kokurikulum_2026.csv";
+    a.download = filename.replace(/[^a-zA-Z0-9_ ]/g, "").replace(/\s+/g, "_") + ".csv";
     a.click();
     URL.revokeObjectURL(url);
+  }, []);
+
+  const exportCurrentView = () => {
+    const parts = ["Data_KO_2026"];
+    if (filterTingkatan) parts.push(`Ting${filterTingkatan}`);
+    if (filterKelas) parts.push(filterKelas);
+    if (filterJantina) parts.push(filterJantina === "L" ? "Lelaki" : "Perempuan");
+    if (filterKelab) parts.push(filterKelab);
+    if (filterSukan) parts.push(filterSukan);
+    if (filterUnit) parts.push(filterUnit);
+    if (filterRumah) parts.push(filterRumah);
+    if (searchQuery) parts.push(`cari_${searchQuery}`);
+    downloadCSV(sortedStudents, parts.join("_"));
+  };
+
+  const downloadByCategory = (field: keyof Student, value: string) => {
+    const data = students.filter((s) => s[field] === value).sort((a, b) => a.nama.localeCompare(b.nama));
+    downloadCSV(data, `${value}_2026`);
+  };
+
+  const downloadAllByCategory = (field: keyof Student, options: string[], label: string) => {
+    options.forEach((val) => {
+      const data = students.filter((s) => s[field] === val).sort((a, b) => a.nama.localeCompare(b.nama));
+      if (data.length > 0) downloadCSV(data, `${label}_${val}_2026`);
+    });
+  };
+
+  const printCurrentView = () => {
+    const printContent = sortedStudents.map((s, i) =>
+      `<tr><td>${i+1}</td><td>${s.nama}</td><td>${s.jantina === "L" ? "Lelaki" : "Perempuan"}</td><td>${s.tingkatan}</td><td>${s.kelas}</td><td>${s.kelab}</td><td>${s.sukan}</td><td>${s.unit}</td><td>${s.rumah}</td></tr>`
+    ).join("");
+    const title = activeFiltersCount > 0 ? "Data Kokurikulum 2026 (Ditapis)" : "Data Kokurikulum 2026 (Semua)";
+    const w = window.open("", "_blank");
+    if (!w) return;
+    w.document.write(`<html><head><title>${title}</title><style>body{font-family:Arial,sans-serif;font-size:11px;margin:20px}table{border-collapse:collapse;width:100%}th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}th{background:#2563eb;color:#fff}tr:nth-child(even){background:#f0f4f8}h2{color:#1a202c;margin-bottom:8px}p{color:#64748b;font-size:10px;margin-bottom:12px}</style></head><body><h2>${title}</h2><p>Jumlah: ${sortedStudents.length} pelajar &bull; Dicetak: ${new Date().toLocaleString("ms-MY")}</p><table><thead><tr><th>Bil</th><th>Nama</th><th>Jantina</th><th>Ting.</th><th>Kelas</th><th>Kelab & Persatuan</th><th>Sukan & Permainan</th><th>Badan Beruniform</th><th>Rumah Sukan</th></tr></thead><tbody>${printContent}</tbody></table></body></html>`);
+    w.document.close();
+    w.print();
   };
 
   // Stats
@@ -342,11 +385,17 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <button onClick={exportCSV} className="flex items-center gap-2 bg-white/15 hover:bg-white/25 backdrop-blur-sm px-4 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer">
-                <Download className="w-4 h-4" /> Eksport CSV
+              <button onClick={exportCurrentView} className="flex items-center gap-2 bg-white/15 hover:bg-white/25 backdrop-blur-sm px-4 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer">
+                <Download className="w-4 h-4" /> Muat Turun Paparan
+              </button>
+              <button onClick={printCurrentView} className="flex items-center gap-2 bg-white/15 hover:bg-white/25 backdrop-blur-sm px-4 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer">
+                <Printer className="w-4 h-4" /> Cetak
+              </button>
+              <button onClick={() => setShowDownloadCenter(true)} className="flex items-center gap-2 bg-emerald-500/90 hover:bg-emerald-400 backdrop-blur-sm px-4 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer">
+                <FolderDown className="w-4 h-4" /> Pusat Muat Turun
               </button>
               <button onClick={handleResetData} className="flex items-center gap-2 bg-white/15 hover:bg-white/25 backdrop-blur-sm px-4 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer">
-                <RotateCcw className="w-4 h-4" /> Reset Data
+                <RotateCcw className="w-4 h-4" /> Reset
               </button>
             </div>
           </div>
@@ -425,52 +474,73 @@ export default function DashboardPage() {
                 />
               </div>
 
-              {/* Filter Dropdowns */}
+              {/* Filter Dropdowns with Download Buttons */}
               <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
                 <div>
-                  <label className="text-xs font-semibold text-muted uppercase tracking-wide mb-1 block">Tingkatan</label>
+                  <label className="text-xs font-semibold text-muted uppercase tracking-wide mb-1 flex items-center justify-between">
+                    Tingkatan
+                    {filterTingkatan && <button onClick={() => downloadByCategory("tingkatan", filterTingkatan)} className="text-emerald-600 hover:text-emerald-800 cursor-pointer" title="Muat turun CSV"><FileDown className="w-3 h-3" /></button>}
+                  </label>
                   <select value={filterTingkatan} onChange={(e) => setFilterTingkatan(e.target.value)} className="filter-select w-full">
                     <option value="">Semua</option>
                     {TINGKATAN_OPTIONS.map((t) => <option key={t} value={t}>Tingkatan {t}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-muted uppercase tracking-wide mb-1 block">Kelas</label>
+                  <label className="text-xs font-semibold text-muted uppercase tracking-wide mb-1 flex items-center justify-between">
+                    Kelas
+                    {filterKelas && <button onClick={() => downloadByCategory("kelas", filterKelas)} className="text-emerald-600 hover:text-emerald-800 cursor-pointer" title="Muat turun CSV"><FileDown className="w-3 h-3" /></button>}
+                  </label>
                   <select value={filterKelas} onChange={(e) => setFilterKelas(e.target.value)} className="filter-select w-full">
                     <option value="">Semua</option>
                     {KELAS_OPTIONS.map((k) => <option key={k} value={k}>{k}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-muted uppercase tracking-wide mb-1 block">Jantina</label>
+                  <label className="text-xs font-semibold text-muted uppercase tracking-wide mb-1 flex items-center justify-between">
+                    Jantina
+                    {filterJantina && <button onClick={() => downloadByCategory("jantina", filterJantina)} className="text-emerald-600 hover:text-emerald-800 cursor-pointer" title="Muat turun CSV"><FileDown className="w-3 h-3" /></button>}
+                  </label>
                   <select value={filterJantina} onChange={(e) => setFilterJantina(e.target.value)} className="filter-select w-full">
                     <option value="">Semua</option>
                     {JANTINA_OPTIONS.map((j) => <option key={j} value={j}>{j === "L" ? "Lelaki" : "Perempuan"}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-muted uppercase tracking-wide mb-1 block">Kelab & Persatuan</label>
+                  <label className="text-xs font-semibold text-muted uppercase tracking-wide mb-1 flex items-center justify-between">
+                    Kelab & Persatuan
+                    {filterKelab && <button onClick={() => downloadByCategory("kelab", filterKelab)} className="text-emerald-600 hover:text-emerald-800 cursor-pointer" title="Muat turun CSV"><FileDown className="w-3 h-3" /></button>}
+                  </label>
                   <select value={filterKelab} onChange={(e) => setFilterKelab(e.target.value)} className="filter-select w-full">
                     <option value="">Semua</option>
                     {KELAB_OPTIONS.map((k) => <option key={k} value={k}>{k}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-muted uppercase tracking-wide mb-1 block">Sukan & Permainan</label>
+                  <label className="text-xs font-semibold text-muted uppercase tracking-wide mb-1 flex items-center justify-between">
+                    Sukan & Permainan
+                    {filterSukan && <button onClick={() => downloadByCategory("sukan", filterSukan)} className="text-emerald-600 hover:text-emerald-800 cursor-pointer" title="Muat turun CSV"><FileDown className="w-3 h-3" /></button>}
+                  </label>
                   <select value={filterSukan} onChange={(e) => setFilterSukan(e.target.value)} className="filter-select w-full">
                     <option value="">Semua</option>
                     {SUKAN_OPTIONS.map((s) => <option key={s} value={s}>{s}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-muted uppercase tracking-wide mb-1 block">Badan Beruniform</label>
+                  <label className="text-xs font-semibold text-muted uppercase tracking-wide mb-1 flex items-center justify-between">
+                    Badan Beruniform
+                    {filterUnit && <button onClick={() => downloadByCategory("unit", filterUnit)} className="text-emerald-600 hover:text-emerald-800 cursor-pointer" title="Muat turun CSV"><FileDown className="w-3 h-3" /></button>}
+                  </label>
                   <select value={filterUnit} onChange={(e) => setFilterUnit(e.target.value)} className="filter-select w-full">
                     <option value="">Semua</option>
                     {UNIT_OPTIONS.map((u) => <option key={u} value={u}>{u}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-muted uppercase tracking-wide mb-1 block">Rumah Sukan</label>
+                  <label className="text-xs font-semibold text-muted uppercase tracking-wide mb-1 flex items-center justify-between">
+                    Rumah Sukan
+                    {filterRumah && <button onClick={() => downloadByCategory("rumah", filterRumah)} className="text-emerald-600 hover:text-emerald-800 cursor-pointer" title="Muat turun CSV"><FileDown className="w-3 h-3" /></button>}
+                  </label>
                   <select value={filterRumah} onChange={(e) => setFilterRumah(e.target.value)} className="filter-select w-full">
                     <option value="">Semua</option>
                     {RUMAH_OPTIONS.map((r) => <option key={r} value={r}>{r}</option>)}
@@ -782,9 +852,166 @@ export default function DashboardPage() {
         </div>
       )}
 
+      {/* Download Center Modal */}
+      {showDownloadCenter && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-4 overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="bg-gradient-to-r from-emerald-600 to-teal-600 px-6 py-4 flex items-center justify-between shrink-0">
+              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                <FolderDown className="w-5 h-5" /> Pusat Muat Turun
+              </h2>
+              <button onClick={() => setShowDownloadCenter(false)} className="text-white/80 hover:text-white transition-colors cursor-pointer">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <div className="p-6 space-y-6 overflow-y-auto">
+              {/* Quick Downloads */}
+              <div>
+                <h3 className="text-sm font-bold text-foreground mb-3 flex items-center gap-2"><Download className="w-4 h-4 text-primary" /> Muat Turun Pantas</h3>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+                  <button onClick={() => { downloadCSV(students.sort((a,b) => a.nama.localeCompare(b.nama)), "Semua_Pelajar_2026"); }} className="flex items-center gap-2 bg-blue-50 hover:bg-blue-100 text-blue-700 px-3 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer border border-blue-200">
+                    <FileDown className="w-4 h-4" /> Semua Pelajar ({students.length})
+                  </button>
+                  <button onClick={() => { downloadCSV(students.filter(s => s.jantina === "L").sort((a,b) => a.nama.localeCompare(b.nama)), "Pelajar_Lelaki_2026"); }} className="flex items-center gap-2 bg-sky-50 hover:bg-sky-100 text-sky-700 px-3 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer border border-sky-200">
+                    <FileDown className="w-4 h-4" /> Semua Lelaki ({students.filter(s => s.jantina === "L").length})
+                  </button>
+                  <button onClick={() => { downloadCSV(students.filter(s => s.jantina === "P").sort((a,b) => a.nama.localeCompare(b.nama)), "Pelajar_Perempuan_2026"); }} className="flex items-center gap-2 bg-pink-50 hover:bg-pink-100 text-pink-700 px-3 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer border border-pink-200">
+                    <FileDown className="w-4 h-4" /> Semua Perempuan ({students.filter(s => s.jantina === "P").length})
+                  </button>
+                </div>
+              </div>
+
+              {/* By Tingkatan */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-bold text-foreground flex items-center gap-2"><GraduationCap className="w-4 h-4 text-indigo-600" /> Mengikut Tingkatan</h3>
+                  <button onClick={() => downloadAllByCategory("tingkatan", TINGKATAN_OPTIONS, "Tingkatan")} className="text-xs text-emerald-600 hover:text-emerald-800 font-semibold cursor-pointer flex items-center gap-1"><FolderDown className="w-3 h-3" /> Muat Turun Semua</button>
+                </div>
+                <div className="grid grid-cols-5 gap-2">
+                  {TINGKATAN_OPTIONS.map((t) => {
+                    const count = students.filter(s => s.tingkatan === t).length;
+                    return (
+                      <button key={t} onClick={() => downloadByCategory("tingkatan", t)} className="flex flex-col items-center gap-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer border border-indigo-200">
+                        <span className="font-bold">Ting. {t}</span>
+                        <span className="text-xs text-indigo-500">{count} pelajar</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* By Kelas */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-bold text-foreground flex items-center gap-2"><Users className="w-4 h-4 text-violet-600" /> Mengikut Kelas</h3>
+                  <button onClick={() => downloadAllByCategory("kelas", KELAS_OPTIONS, "Kelas")} className="text-xs text-emerald-600 hover:text-emerald-800 font-semibold cursor-pointer flex items-center gap-1"><FolderDown className="w-3 h-3" /> Muat Turun Semua</button>
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {KELAS_OPTIONS.map((k) => {
+                    const count = students.filter(s => s.kelas === k).length;
+                    return (
+                      <button key={k} onClick={() => downloadByCategory("kelas", k)} className="flex items-center justify-between bg-violet-50 hover:bg-violet-100 text-violet-700 px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer border border-violet-200">
+                        <span>{k}</span>
+                        <span className="text-violet-400 ml-1">({count})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* By Kelab & Persatuan */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-bold text-foreground flex items-center gap-2"><Palette className="w-4 h-4 text-amber-600" /> Mengikut Kelab & Persatuan</h3>
+                  <button onClick={() => downloadAllByCategory("kelab", KELAB_OPTIONS, "Kelab")} className="text-xs text-emerald-600 hover:text-emerald-800 font-semibold cursor-pointer flex items-center gap-1"><FolderDown className="w-3 h-3" /> Muat Turun Semua</button>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {KELAB_OPTIONS.map((k) => {
+                    const count = students.filter(s => s.kelab === k).length;
+                    return (
+                      <button key={k} onClick={() => downloadByCategory("kelab", k)} className="flex items-center justify-between bg-amber-50 hover:bg-amber-100 text-amber-700 px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer border border-amber-200 text-left">
+                        <span className="truncate">{k}</span>
+                        <span className="text-amber-400 ml-1 shrink-0">({count})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* By Sukan & Permainan */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-bold text-foreground flex items-center gap-2"><Trophy className="w-4 h-4 text-orange-600" /> Mengikut Sukan & Permainan</h3>
+                  <button onClick={() => downloadAllByCategory("sukan", SUKAN_OPTIONS, "Sukan")} className="text-xs text-emerald-600 hover:text-emerald-800 font-semibold cursor-pointer flex items-center gap-1"><FolderDown className="w-3 h-3" /> Muat Turun Semua</button>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {SUKAN_OPTIONS.map((s) => {
+                    const count = students.filter(st => st.sukan === s).length;
+                    return (
+                      <button key={s} onClick={() => downloadByCategory("sukan", s)} className="flex items-center justify-between bg-orange-50 hover:bg-orange-100 text-orange-700 px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer border border-orange-200">
+                        <span>{s}</span>
+                        <span className="text-orange-400 ml-1">({count})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* By Badan Beruniform */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-bold text-foreground flex items-center gap-2"><Shield className="w-4 h-4 text-cyan-600" /> Mengikut Badan Beruniform</h3>
+                  <button onClick={() => downloadAllByCategory("unit", UNIT_OPTIONS, "Unit")} className="text-xs text-emerald-600 hover:text-emerald-800 font-semibold cursor-pointer flex items-center gap-1"><FolderDown className="w-3 h-3" /> Muat Turun Semua</button>
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  {UNIT_OPTIONS.map((u) => {
+                    const count = students.filter(s => s.unit === u).length;
+                    return (
+                      <button key={u} onClick={() => downloadByCategory("unit", u)} className="flex items-center justify-between bg-cyan-50 hover:bg-cyan-100 text-cyan-700 px-3 py-2 rounded-lg text-xs font-medium transition-all cursor-pointer border border-cyan-200 text-left">
+                        <span className="truncate">{u}</span>
+                        <span className="text-cyan-400 ml-1 shrink-0">({count})</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* By Rumah Sukan */}
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <h3 className="text-sm font-bold text-foreground flex items-center gap-2"><Home className="w-4 h-4 text-rose-600" /> Mengikut Rumah Sukan</h3>
+                  <button onClick={() => downloadAllByCategory("rumah", RUMAH_OPTIONS, "Rumah")} className="text-xs text-emerald-600 hover:text-emerald-800 font-semibold cursor-pointer flex items-center gap-1"><FolderDown className="w-3 h-3" /> Muat Turun Semua</button>
+                </div>
+                <div className="grid grid-cols-4 gap-2">
+                  {RUMAH_OPTIONS.map((r) => {
+                    const count = students.filter(s => s.rumah === r).length;
+                    const colors: Record<string, string> = {
+                      KEJORA: "bg-yellow-50 hover:bg-yellow-100 text-yellow-700 border-yellow-200",
+                      MARIKH: "bg-red-50 hover:bg-red-100 text-red-700 border-red-200",
+                      MUSYTARI: "bg-orange-50 hover:bg-orange-100 text-orange-700 border-orange-200",
+                      NEPTUNE: "bg-blue-50 hover:bg-blue-100 text-blue-700 border-blue-200",
+                    };
+                    return (
+                      <button key={r} onClick={() => downloadByCategory("rumah", r)} className={`flex flex-col items-center gap-1 px-3 py-2.5 rounded-lg text-sm font-medium transition-all cursor-pointer border ${colors[r] || ""}`}>
+                        <span className="font-bold">{r}</span>
+                        <span className="text-xs opacity-60">{count} pelajar</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-3 border-t border-border bg-gray-50 shrink-0">
+              <p className="text-xs text-muted text-center">Klik mana-mana butang untuk muat turun fail CSV. &ldquo;Muat Turun Semua&rdquo; akan muat turun setiap kategori sebagai fail berasingan.</p>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Footer */}
       <footer className="text-center py-4 text-xs text-muted border-t border-border bg-white mt-6">
-        Dashboard Kokurikulum 2026 &middot; Data disimpan secara automatik dalam pelayar anda
+        Dashboard Kokurikulum 2026 &middot; Data dikongsi antara semua guru
       </footer>
     </div>
   );
